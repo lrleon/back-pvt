@@ -1,91 +1,77 @@
-# biblioteca PVT
+# Biblioteca PVT
+
+Este proyecto implementa correlaciones PVT para simulaciones de yacimiento.
+Las correlaciones se definen en un DSL Ruby (`include/correlations/*.rb`) y se
+transforman en C++ durante la compilación.
 
 ## Dependencias
 
-### GSL - GNU Scientific Library
+### Sistema
 
-Sobre una distribución basada en debian puede isstalarse con
+En Debian/Ubuntu:
 
-	sudo apt-get install libgsl-dev
-	
-En otra distro siga las instrucciones de la
-[página web de gsl](https://www.gnu.org/software/gsl/)
+```bash
+sudo apt-get install -y cmake ruby libgsl-dev libmpfr-dev libmpfrc++-dev
+```
 
-### The GNU MPFR Library
+### Bibliotecas externas
 
-Sobre una distribución basada en debian puede isstalarse con
+1. `Aleph-w` (modernizado): <https://github.com/lrleon/Aleph-w>
+2. `uconv` (modernizado): <https://github.com/lrleon/uconv>
 
-	sudo apt-get install libmpfr-dev libmpfrc++-dev
-	
-En otra distro siga las instrucciones de la
-[página web de MPFR](http://www.mpfr.org/)
+Debe existir una build de ambas bibliotecas para enlazar `libAleph.a` y
+`libuconv.a`.
 
-### Imake
+## Configuración
 
-Sobre una distribución basada en debian puede isstalarse con
+Puede exportar variables de entorno:
 
-	sudo apt-get install xutils-dev
-	
-En otra distro tendrá que seguir
-[estas instrucciones](http://www.snake.net/software/imake-stuff/imake-faq.html#where-to-get)
+```bash
+export ALEPHW=/ruta/a/Aleph-w
+export UCONV=/ruta/a/uconv
+export JSON=/ruta/a/json   # opcional si json.hpp no está en include estándar
+```
 
-### Aleph-w
+o pasar rutas explícitas a CMake.
 
-Descargue la última versión de Aleph-w en [sourceorge](https://sourceforge.net/projects/aleph-w/)
+## Compilación con CMake
 
-Explótela en el directorio de su preferencia.
+```bash
+cmake -S . -B build \
+  -DALEPHW_DIR=/ruta/a/Aleph-w \
+  -DUCONV_DIR=/ruta/a/uconv \
+  -DUCONV_BUILD_DIR=/ruta/a/uconv/build \
+  -DBACKPVT_BUILD_TESTS=OFF
 
-No es necesario compilar esta biblioteca. 
+cmake --build build -j
+```
 
-Los makefile buscarán una variable de ambiente llamada `ALEPHW`, la
-cual podría definirse del siguiente modo:
-	
-	ALEPHW = directorio-donde-esta-alephw
-	export $ALEPHW
-	
-Estas líneas pueden ponerse en el archivo `.bashrc`, de modo que cada
-vez que se abra una consola la variable ya esté definida. Para evitar
-reiniciar una nueva consola, haga
+Esto genera automáticamente:
 
-	source ~/.bashrc
-	
-luego de haber editado el archivo `.bashrc`
+1. Headers y wrappers C++ de correlaciones desde `include/correlations/*.rb`.
+2. Artefactos bibliográficos (`biblios.H`, `biblios.cc`) desde `refs.bib`.
+3. `libpvt.a`.
 
-## Directorios
+## Tests y utilitarios legacy
 
-Al presente, los directorios de trabajo son:
+Para compilar ejecutables en `tests/`:
 
-1. `include`: declaraciones de la biblioteca
-2. 'units`: módulo de manejo de unidades
-3. `tests`: pruebas
+```bash
+cmake -S . -B build \
+  -DALEPHW_DIR=/ruta/a/Aleph-w \
+  -DUCONV_DIR=/ruta/a/uconv \
+  -DUCONV_BUILD_DIR=/ruta/a/uconv/build \
+  -DBACKPVT_BUILD_TESTS=ON
 
-Cada uno de estos directorios contiene su `README` explicativo de su contenido.
+cmake --build build -j
+```
 
-## Generación de `makefiles`
+Parte de esos binarios legacy todavía requiere ajustes adicionales de API
+contra Aleph/uconv modernizados.
 
-La 1ra vez que descargue los fuentes ejecute
+## Notas
 
-	xmkmf
-	make Makefiles
-	make depend
-	
-El comando `make depend` genera "dependencias" de compilación, las
-cuales permiten detectar cuando hay que recompilar fuentes.
-
-Cada vez que añada un nuevo archivo header al directorio `include`
-ejecute `make depend`.
-
-## Generación de ejecutables (por ahora los tests)
-
-Ejecute
-
-	make all
-	
-Para generar todos los ejecutables. 
-
-Alternativamente se puede ejecuar
-
-	make all -n num
-	
-donde `num` sería el número de procesadores del computador. Esto
-permite compilar más rápido
+1. Los `Imakefile` se mantienen solo como referencia histórica.
+2. La ruta de `json.hpp` puede ajustarse con `-DJSON_PATH=/ruta`.
+3. Con `BACKPVT_BUILD_TESTS=ON`, CMake intenta generar aliases heredados
+   `backend-*` en el directorio de build.

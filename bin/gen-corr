@@ -10,7 +10,12 @@
 
 require 'fileutils'
 require 'optparse'
-require 'calculus.rb'
+require 'set'
+begin
+  require 'calculus.rb'
+rescue LoadError
+  # Equation rendering is optional for normal code generation.
+end
 
 pvtdir = ENV['PVT']
 
@@ -260,6 +265,7 @@ class CorrelationGen
   end
 
   def make_eq(dir = '.')
+    fail "calculus.rb is required for equation rendering" unless defined?(Calculus::Expression)
     return if @eq.empty?
     @eq.each_with_index do |eq, i|
       file_name = Calculus::Expression.new(eq, :parse => false).to_png
@@ -551,12 +557,23 @@ $eq_dir = options[:dir] || '../eqs'
 
 fail 'correlations file not specified' if file.nil?
 
-require 'bibtex'
 $biblio = options[:biblio] || "#{pvtdir}/include/correlations/refs.bib"
-$bib_db = BibTeX.open($biblio)
+begin
+  require 'bibtex'
+  $bib_db = BibTeX.open($biblio)
+  $has_bib_tag = ->(tag) { $bib_db.has_key? tag }
+rescue LoadError
+  warn "WARNING: gem 'bibtex' not available, using simplified .bib tag parser"
+  tags = Set.new
+  File.foreach($biblio) do |line|
+    m = line.match(/^\s*@\w+\s*\{\s*([^,\s]+)\s*,/)
+    tags << m[1] if m
+  end
+  $has_bib_tag = ->(tag) { tags.include?(tag) }
+end
 
 def add_ref(tag)
-  fail "Tag #{tag} no found in database #{$biblio}" unless $bib_db.has_key? tag
+  fail "Tag #{tag} no found in database #{$biblio}" unless $has_bib_tag.call(tag)
   $curr_corr.add_ref(tag)
 end
 
@@ -645,4 +662,3 @@ puts
 puts "#{gen_impl_declarations}\n"\
      "\n"\
      " # endif // #{guard_name}"
-

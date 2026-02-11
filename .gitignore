@@ -9,3 +9,11 @@ backend*
 call*
 *.out
 *.user
+# CMake
+/build/
+/build*/
+/CMakeFiles/
+/CMakeCache.txt
+/cmake_install.cmake
+/compile_commands.json
+/CTestTestfile.cmake

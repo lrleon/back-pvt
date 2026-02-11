@@ -6,7 +6,6 @@
 
 # include <parse-csv.H>
 # include <ah-string-utils.H>
-# include <ah-convert.H>
 # include <ahSort.H>
 # include <ah-comb.H>
 # include <ah-zip.H>
@@ -589,11 +588,11 @@ struct EmpiricalData
     else
       {
 	DynList<DynList<string>> const_list;
-	enum_for_each(tzip(const_names, const_vals, const_units),
+	enum_for_each(t_zip(const_names, const_vals, const_units),
 		      [&const_list] (auto t, size_t i)
          {
-	   DynList<string> row = { get<0>(t), std::to_string(get<1>(t)),
-				   get<2>(t)->symbol, std::to_string(i + 1)};
+		   DynList<string> row = { get<0>(t), std::to_string(get<1>(t)),
+					   get<2>(t)->symbol, std::to_string(i + 1)};
 	   const_list.append(row);
 	 });
 	auto str = Aleph::to_string(format_string(const_list));
@@ -1092,7 +1091,7 @@ public:
       {
 	auto par = it.get_curr();
 	auto p = values(seti, par.name);
-	DynList<double> vals = p.second == &par.unit ? to_DynList(p.first) :
+	DynList<double> vals = p.second == &par.unit ? p.first.to_dynlist() :
 	  p.first.maps([&] (auto v)
 		       { return unit_convert(*p.second, v, par.unit); });
 	if (not vals.is_empty())
@@ -1109,7 +1108,7 @@ public:
 	  auto syn = it_syn.get_curr();
 	  const auto & syn_name = syn.first;
 	  p = values(seti, syn_name);
-	  vals = p.second == &par.unit ? to_DynList(p.first) :
+	  vals = p.second == &par.unit ? p.first.to_dynlist() :
 	    p.first.maps([&] (auto v)
 			 { return unit_convert(*p.second, v, par.unit); });
 
@@ -1720,7 +1719,9 @@ public:
     return
       correlation_perms(seti, correlation_ptr).maps<double>([&](const auto & l)
 		   {
-		     return correlation_ptr->tuned_compute(l, c, m, check);
+		     return correlation_ptr->tuned_compute(l, c, m,
+							   correlation_ptr->unit,
+							   check);
 		   });
   }
 
@@ -1738,7 +1739,8 @@ public:
 		       double c, double m, bool check = true) const
   {
     auto vals = correlation_values(seti, row, correlation_ptr);
-    return correlation_ptr->tuned_compute(vals, c, m, check);
+    return correlation_ptr->tuned_compute(vals, c, m,
+					  correlation_ptr->unit, check);
   }
 
   DynList<double> compute(const string & set_name, 
@@ -1931,4 +1933,3 @@ public:
 
 
 # endif // EMPIRICAL_DATA_H
-

@@ -2,9 +2,15 @@
 # -*- coding: iso-8859-1 -*-
 
 require 'optparse'
-require 'bibtex'
-require 'citeproc'
-require 'csl/styles'
+begin
+  require 'bibtex'
+  require 'citeproc'
+  require 'csl/styles'
+  $bibtex_enabled = true
+rescue LoadError
+  $bibtex_enabled = false
+  warn "WARNING: bibtex/citeproc gems not available, using simplified bibliography output"
+end
 
 def tag(str)
   str.gsub(':', '_').gsub('-', '_')
@@ -18,7 +24,7 @@ def generate_header
 # include <biblio.H>
 
 ]
-  $bib_db.each do |b|
+  $bib_entries.each do |b|
     puts "extern BibEntry #{tag(b.id)};"
     puts 
   end
@@ -27,16 +33,25 @@ def generate_header
 end
 
 def generate_source
-  cp = CiteProc::Processor.new style: 'apa', format: 'text'
-  cp.import $bib_db.to_citeproc
+  cp = nil
+  if $bibtex_enabled
+    cp = CiteProc::Processor.new style: $style, format: 'text'
+    cp.import $bib_db.to_citeproc
+  end
+
   puts %Q[
 # include <correlations/biblios.H>
 
 ]
-  $bib_db.each do |b|
+  $bib_entries.each do |b|
     tag = tag(b.id)
-    entry = cp.render :bibliography, id: b.id
-    puts "BibEntry #{tag}(\"#{b.id}\", \"#{entry[0]}\");"
+    entry = if $bibtex_enabled
+              cp.render(:bibliography, id: b.id)[0]
+            else
+              b.id
+            end
+    escaped = entry.to_s.gsub('\\', '\\\\').gsub('"', '\"')
+    puts "BibEntry #{tag}(\"#{b.id}\", \"#{escaped}\");"
     puts 
   end
 end
@@ -70,7 +85,19 @@ style = options[:style] || :ieee
 file_name = options[:file_name]
 raise "file name not specified (-f option)" unless file_name
 
-$bib_db = BibTeX.open(file_name)
+$style = style
+
+if $bibtex_enabled
+  $bib_db = BibTeX.open(file_name)
+  $bib_entries = $bib_db.to_a
+else
+  tags = []
+  File.foreach(file_name) do |line|
+    m = line.match(/^\s*@\w+\s*\{\s*([^,\s]+)\s*,/)
+    tags << Struct.new(:id).new(m[1]) if m
+  end
+  $bib_entries = tags
+end
 
 header = options[:header]
 source = options[:source]
@@ -84,4 +111,3 @@ end
 if source
   generate_source  
 end
-
